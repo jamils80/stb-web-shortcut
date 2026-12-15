@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         // GANTI URL DI BAWAH INI DENGAN ALAMAT SITUS LEGAL/RESMI ANDA
-        webView.loadUrl("https://contoh-situs-anda.com")
+        webView.loadUrl("https://tv13.lk21official.cc/")
     }
 
     @Deprecated("Deprecated in Java")
