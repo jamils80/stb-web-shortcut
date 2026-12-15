@@ -1,0 +1,73 @@
+package com.stb.webapp
+
+import android.os.Bundle
+import android.view.View
+import android.view.WindowManager
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import androidx.appcompat.app.AppCompatActivity
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Menjaga layar TV tetap menyala saat menonton
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        webView = WebView(this)
+        setContentView(webView)
+
+        val settings: WebSettings = webView.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.mediaPlaybackRequiresUserGesture = false
+        settings.loadWithOverviewMode = true
+        settings.useWideViewPort = true
+
+        // Memastikan link tetap terbuka di dalam aplikasi
+        webView.webViewClient = WebViewClient()
+
+        // Mendukung mode video fullscreen pada STB
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (customView != null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                customView = view
+                customViewCallback = callback
+                val decor = window.decorView as FrameLayout
+                decor.addView(customView, FrameLayout.LayoutParams(-1, -1))
+            }
+
+            override fun onHideCustomView() {
+                val decor = window.decorView as FrameLayout
+                decor.removeView(customView)
+                customView = null
+                customViewCallback?.onCustomViewHidden()
+            }
+        }
+
+        // GANTI URL DI BAWAH INI DENGAN ALAMAT SITUS LEGAL/RESMI ANDA
+        webView.loadUrl("https://contoh-situs-anda.com")
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (customView != null) {
+            webView.webChromeClient?.onHideCustomView()
+        } else if (webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            super.onBackPressed()
+        }
+    }
+}
