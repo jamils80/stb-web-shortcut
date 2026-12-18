@@ -8,11 +8,13 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
-        android:allowBackup="true"
-        android:label="Web TV Shortcut"
-        android:usesCleartextTraffic="true"
-        android:theme="@style/Theme.AppCompat.NoActionBar">
-
+    android:allowBackup="true"
+    android:label="Layar Kaca 21"
+    android:icon="@drawable/ic_launcher"
+    android:banner="@drawable/tv_banner"
+    android:usesCleartextTraffic="true"
+    android:theme="@style/Theme.AppCompat.NoActionBar">
+        
         <activity
             android:name=".MainActivity"
             android:exported="true"
