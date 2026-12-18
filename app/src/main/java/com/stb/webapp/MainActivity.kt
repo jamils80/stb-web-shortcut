@@ -24,6 +24,8 @@ class MainActivity : AppCompatActivity() {
 
         webView = WebView(this)
         setContentView(webView)
+        android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
         val settings: WebSettings = webView.settings
         settings.javaScriptEnabled = true
