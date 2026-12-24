@@ -46,6 +46,28 @@ class MainActivity : AppCompatActivity() {
 
         // Mendukung mode video fullscreen pada STB
         webView.webChromeClient = object : WebChromeClient() {
+override fun onCreateWindow(
+    view: WebView?,
+    isDialog: Boolean,
+    isUserGesture: Boolean,
+    resultMsg: android.os.Message?
+): Boolean {
+    val newWebView = WebView(this@MainActivity)
+    newWebView.webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(
+            view: WebView?,
+            request: android.webkit.WebResourceRequest?
+        ): Boolean {
+            // Membiarkan pemicu klik iklan berjalan di belakang layar
+            // tanpa mengalihkan layar TV utama Anda
+            return true
+        }
+    }
+    val transport = resultMsg?.obj as? WebView.WebViewTransport
+    transport?.webView = newWebView
+    resultMsg?.sendToTarget()
+    return true
+}
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
                 if (customView != null) {
                     callback?.onCustomViewHidden()
