@@ -15,6 +15,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var popupWebView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,17 +53,29 @@ override fun onCreateWindow(
     isUserGesture: Boolean,
     resultMsg: android.os.Message?
 ): Boolean {
-    val newWebView = WebView(this@MainActivity)
-    newWebView.webViewClient = object : WebViewClient() {
-        override fun shouldOverrideUrlLoading(
-            view: WebView?,
-            request: android.webkit.WebResourceRequest?
-        ): Boolean {
-            // Membiarkan pemicu klik iklan berjalan di belakang layar
-            // tanpa mengalihkan layar TV utama Anda
-            return true
-        }
+    // Jika masih ada popup sebelumnya, bersihkan dulu
+    popupWebView?.let {
+        (window.decorView as FrameLayout).removeView(it)
+        it.destroy()
     }
+
+    val newWebView = WebView(this@MainActivity)
+    val popupSettings = newWebView.settings
+    popupSettings.javaScriptEnabled = true
+    popupSettings.domStorageEnabled = true
+    popupSettings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+    popupSettings.userAgentString = webView.settings.userAgentString
+
+    android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+    android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(newWebView, true)
+
+    // Biarkan halaman iklan terbuka normal di dalam lapisan popup ini
+    newWebView.webViewClient = WebViewClient()
+
+    popupWebView = newWebView
+    val decor = window.decorView as FrameLayout
+    decor.addView(newWebView, FrameLayout.LayoutParams(-1, -1))
+
     val transport = resultMsg?.obj as? WebView.WebViewTransport
     transport?.webView = newWebView
     resultMsg?.sendToTarget()
