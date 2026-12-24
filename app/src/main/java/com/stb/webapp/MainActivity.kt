@@ -29,6 +29,8 @@ class MainActivity : AppCompatActivity() {
 
         val settings: WebSettings = webView.settings
         settings.javaScriptEnabled = true
+        settings.javaScriptCanOpenWindowsAutomatically = true
+        settings.setSupportMultipleWindows(true)
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.loadWithOverviewMode = true
