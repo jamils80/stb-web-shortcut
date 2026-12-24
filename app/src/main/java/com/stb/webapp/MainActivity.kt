@@ -105,13 +105,19 @@ override fun onCreateWindow(
     }
 
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (customView != null) {
-            webView.webChromeClient?.onHideCustomView()
-        } else if (webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
+override fun onBackPressed() {
+    if (popupWebView != null) {
+        // Tutup jendela iklan dan kembali ke tampilan film
+        val decor = window.decorView as FrameLayout
+        decor.removeView(popupWebView)
+        popupWebView?.destroy()
+        popupWebView = null
+    } else if (customView != null) {
+        webView.webChromeClient?.onHideCustomView()
+    } else if (webView.canGoBack()) {
+        webView.goBack()
+    } else {
+        super.onBackPressed()
     }
+}
 }
