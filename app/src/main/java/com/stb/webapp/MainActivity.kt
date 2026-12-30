@@ -102,58 +102,67 @@ class MainActivity : AppCompatActivity() {
                 customViewCallback = null
             }
 
-            override fun onCreateWindow(
-                view: WebView?,
-                isDialog: Boolean,
-                isUserGesture: Boolean,
-                resultMsg: Message?
-            ): Boolean {
-                closeAdWebView()
+override fun onCreateWindow(
+    view: WebView?,
+    isDialog: Boolean,
+    isUserGesture: Boolean,
+    resultMsg: Message?
+): Boolean {
+    val result = view?.hitTestResult
+    val url = result?.extra
 
-                val newAdView = WebView(this@MainActivity)
-                val adSettings = newAdView.settings
-                adSettings.javaScriptEnabled = true
-                adSettings.domStorageEnabled = true
-                adSettings.databaseEnabled = true
-                adSettings.mediaPlaybackRequiresUserGesture = false
-                adSettings.loadWithOverviewMode = true
-                adSettings.useWideViewPort = true
-                adSettings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                adSettings.userAgentString = browserUserAgent
+    if (url != null) {
+        // Jika link langsung terdeteksi, buka sebagai tab baru di luar aplikasi
+        try {
+            val intent = android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse(url)
+            )
+            startActivity(intent)
+        } catch (e: Exception) {
+            // Abaikan jika gagal
+        }
+        return true
+    }
 
-                cookieManager.setAcceptThirdPartyCookies(newAdView, true)
-
-                newAdView.webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView?,
-                        request: WebResourceRequest?
-                    ): Boolean {
-                        return false
-                    }
-
-                    @Deprecated("Deprecated in Java")
-                    override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                        return false
-                    }
-                }
-
-                newAdView.webChromeClient = WebChromeClient()
-
-                adWebView = newAdView
-                rootLayout.addView(
-                    newAdView,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
+    // Jika URL dihasilkan oleh JavaScript (window.open), tangkap lewat tempWebView
+    val tempWebView = WebView(this@MainActivity)
+    tempWebView.webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): Boolean {
+            val targetUrl = request?.url?.toString()
+            if (targetUrl != null) {
+                val intent = android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse(targetUrl)
                 )
-
-                val transport = resultMsg?.obj as? WebView.WebViewTransport
-                transport?.webView = newAdView
-                resultMsg?.sendToTarget()
-                return true
+                startActivity(intent)
             }
+            tempWebView.destroy()
+            return true
+        }
 
+        @Deprecated("Deprecated in Java")
+        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+            if (url != null) {
+                val intent = android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse(url)
+                )
+                startActivity(intent)
+            }
+            tempWebView.destroy()
+            return true
+        }
+    }
+
+    val transport = resultMsg?.obj as? WebView.WebViewTransport
+    transport?.webView = tempWebView
+    resultMsg?.sendToTarget()
+    return true
+}
             override fun onCloseWindow(window: WebView?) {
                 if (window == adWebView) {
                     closeAdWebView()
