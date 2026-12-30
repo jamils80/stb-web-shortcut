@@ -21,6 +21,9 @@ class MainActivity : AppCompatActivity() {
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
+    private val browserUserAgent =
+        "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,6 +56,7 @@ class MainActivity : AppCompatActivity() {
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         settings.javaScriptCanOpenWindowsAutomatically = true
         settings.setSupportMultipleWindows(true)
+        settings.userAgentString = browserUserAgent
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -110,9 +114,12 @@ class MainActivity : AppCompatActivity() {
                 val adSettings = newAdView.settings
                 adSettings.javaScriptEnabled = true
                 adSettings.domStorageEnabled = true
+                adSettings.databaseEnabled = true
+                adSettings.mediaPlaybackRequiresUserGesture = false
                 adSettings.loadWithOverviewMode = true
                 adSettings.useWideViewPort = true
                 adSettings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                adSettings.userAgentString = browserUserAgent
 
                 cookieManager.setAcceptThirdPartyCookies(newAdView, true)
 
@@ -129,6 +136,8 @@ class MainActivity : AppCompatActivity() {
                         return false
                     }
                 }
+
+                newAdView.webChromeClient = WebChromeClient()
 
                 adWebView = newAdView
                 rootLayout.addView(
@@ -167,7 +176,6 @@ class MainActivity : AppCompatActivity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (adWebView != null) {
-            // Tutup iklan kedua dan langsung kembali ke halaman film
             closeAdWebView()
         } else if (customView != null) {
             webView.webChromeClient?.onHideCustomView()
