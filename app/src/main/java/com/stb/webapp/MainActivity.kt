@@ -37,6 +37,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         mainGeckoView = GeckoView(this)
+        mainGeckoView = GeckoView(this)
+        mainGeckoView.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
         rootLayout.addView(
             mainGeckoView,
             FrameLayout.LayoutParams(
@@ -79,6 +81,7 @@ class MainActivity : AppCompatActivity() {
                 newAdSession.open(runtime!!)
 
                 val newAdView = GeckoView(this@MainActivity)
+                newAdView.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
                 newAdView.setSession(newAdSession)
 
                 adSession = newAdSession
