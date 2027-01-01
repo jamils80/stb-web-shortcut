@@ -1,130 +1,91 @@
 package com.stb.webapp
 
-import android.annotation.SuppressLint
 import android.os.Bundle
-import android.os.Message
 import android.view.View
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoView
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var rootLayout: FrameLayout
-    private lateinit var webView: WebView
-    private var adWebView: WebView? = null
-    private var customView: View? = null
-    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private lateinit var mainGeckoView: GeckoView
+    private lateinit var mainSession: GeckoSession
+    private var adGeckoView: GeckoView? = null
+    private var adSession: GeckoSession? = null
+    private var runtime: GeckoRuntime? = null
+    private var isFullscreen = false
 
-    private val browserUserAgent =
-        "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         rootLayout = FrameLayout(this)
         setContentView(rootLayout)
 
-        webView = WebView(this)
+        // Inisialisasi mesin Firefox (GeckoRuntime)
+        if (runtime == null) {
+            val runtimeSettings = GeckoRuntimeSettings.Builder()
+                .javaScriptEnabled(true)
+                .consoleOutput(false)
+                .build()
+            runtime = GeckoRuntime.create(this, runtimeSettings)
+        }
+
+        mainGeckoView = GeckoView(this)
         rootLayout.addView(
-            webView,
+            mainGeckoView,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
 
-        setupWebSettings(webView)
+        mainSession = GeckoSession()
+        mainSession.settings.allowJavascript = true
+        mainSession.settings.useTrackingProtection = false
 
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: WebResourceRequest?
-            ): Boolean {
-                return false
-            }
-
-            @Deprecated("Deprecated in Java")
-            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                return false
+        // Menangani Fullscreen Video
+        mainSession.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
+                isFullscreen = fullScreen
+                if (fullScreen) {
+                    window.decorView.systemUiVisibility = (
+                        View.SYSTEM_UI_FLAG_FULLSCREEN
+                            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    )
+                } else {
+                    window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+                }
             }
         }
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                if (customView != null) {
-                    onHideCustomView()
-                    return
-                }
-                customView = view
-                customViewCallback = callback
-                webView.visibility = View.GONE
-                rootLayout.addView(
-                    customView,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                )
-                window.decorView.systemUiVisibility = (
-                    View.SYSTEM_UI_FLAG_FULLSCREEN
-                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                )
-            }
-
-            override fun onHideCustomView() {
-                customView?.let { rootLayout.removeView(it) }
-                customView = null
-                webView.visibility = View.VISIBLE
-                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-                customViewCallback?.onCustomViewHidden()
-                customViewCallback = null
-            }
-
-            override fun onCreateWindow(
-                view: WebView?,
-                isDialog: Boolean,
-                isUserGesture: Boolean,
-                resultMsg: Message?
-            ): Boolean {
-                // Bersihkan tab iklan lama jika masih ada
+        // Menangani pembukaan Tab Baru / Iklan Kedua (window.open)
+        mainSession.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onNewSession(
+                session: GeckoSession,
+                uri: String
+            ): GeckoResult<GeckoSession>? {
                 closeAdTab()
 
-                // Buat tab iklan baru (terpisah dari LK21)
-                val newAdView = WebView(this@MainActivity)
-                setupWebSettings(newAdView)
+                val newAdSession = GeckoSession()
+                newAdSession.settings.allowJavascript = true
+                newAdSession.settings.useTrackingProtection = false
+                newAdSession.open(runtime!!)
 
-                newAdView.webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView?,
-                        request: WebResourceRequest?
-                    ): Boolean {
-                        return false
-                    }
+                val newAdView = GeckoView(this@MainActivity)
+                newAdView.setSession(newAdSession)
 
-                    @Deprecated("Deprecated in Java")
-                    override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                        return false
-                    }
-                }
+                adSession = newAdSession
+                adGeckoView = newAdView
 
-                newAdView.webChromeClient = object : WebChromeClient() {
-                    override fun onCloseWindow(window: WebView?) {
-                        closeAdTab()
-                    }
-                }
-
-                adWebView = newAdView
-
-                // Minimize (sembunyikan) halaman LK21 dan tampilkan tab iklan
-                webView.visibility = View.GONE
+                // Sembunyikan halaman LK21 dan tampilkan tab iklan kedua
+                mainGeckoView.visibility = View.GONE
                 rootLayout.addView(
                     newAdView,
                     FrameLayout.LayoutParams(
@@ -133,71 +94,55 @@ class MainActivity : AppCompatActivity() {
                     )
                 )
 
-                val transport = resultMsg?.obj as? WebView.WebViewTransport
-                transport?.webView = newAdView
-                resultMsg?.sendToTarget()
-                return true
+                return GeckoResult.fromValue(newAdSession)
             }
 
-            override fun onCloseWindow(window: WebView?) {
-                if (window == adWebView) {
-                    closeAdTab()
-                }
+            override fun onLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny>? {
+                return GeckoResult.fromValue(AllowOrDeny.ALLOW)
             }
         }
 
-        webView.loadUrl("https://tv14.lk21official.cc/")
-    }
+        mainSession.open(runtime!!)
+        mainGeckoView.setSession(mainSession)
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebSettings(target: WebView) {
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(target, true)
-
-        val settings: WebSettings = target.settings
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.databaseEnabled = true
-        settings.mediaPlaybackRequiresUserGesture = false
-        settings.loadWithOverviewMode = true
-        settings.useWideViewPort = true
-        settings.allowFileAccess = true
-        settings.allowContentAccess = true
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-        settings.javaScriptCanOpenWindowsAutomatically = true
-        settings.setSupportMultipleWindows(true)
-        settings.userAgentString = browserUserAgent
+        // Muat situs Layar Kaca 21
+        mainSession.loadUri("https://tv14.lk21official.cc/")
     }
 
     private fun closeAdTab() {
-        adWebView?.let {
-            it.stopLoading()
+        adSession?.close()
+        adSession = null
+        adGeckoView?.let {
+            it.releaseSession()
             rootLayout.removeView(it)
-            it.destroy()
-            adWebView = null
+            adGeckoView = null
         }
-        // Tampilkan kembali halaman LK21 yang tadi di-minimize
-        webView.visibility = View.VISIBLE
+        // Tampilkan kembali halaman LK21
+        mainGeckoView.visibility = View.VISIBLE
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
-            adWebView != null -> {
-                // Jika sedang di tab iklan kedua, tutup tab iklan & kembali ke LK21
+            adGeckoView != null -> {
+                // Tutup iklan kedua & kembali ke LK21
                 closeAdTab()
             }
-            customView != null -> {
-                // Jika sedang fullscreen video, keluar dari fullscreen
-                webView.webChromeClient?.onHideCustomView()
-            }
-            webView.canGoBack() -> {
-                webView.goBack()
+            isFullscreen -> {
+                mainSession.exitFullScreen()
             }
             else -> {
-                super.onBackPressed()
+                mainSession.goBack()
             }
         }
+    }
+
+    override fun onDestroy() {
+        closeAdTab()
+        mainSession.close()
+        super.onDestroy()
     }
 }
